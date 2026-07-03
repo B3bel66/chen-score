@@ -1,0 +1,26 @@
+{
+  "name": "Chen Score — Calculadora de Mão Inicial",
+  "short_name": "Chen Score",
+  "description": "Calculadora da Fórmula de Chen para mãos iniciais de Texas Hold'em, com acompanhamento das cartas da mesa.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#082A20",
+  "theme_color": "#0B3D2E",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

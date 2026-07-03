@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chen Score">
+<meta name="theme-color" content="#0B3D2E">
+<meta name="description" content="Calculadora da Fórmula de Chen para mãos iniciais de Texas Hold'em, com acompanhamento das cartas da mesa. Funciona offline.">
+<title>Chen Score — Calculadora de Mão Inicial</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --felt-dark:#0B3D2E;
+    --felt-deep:#082A20;
+    --chalk:#F0EAD6;
+    --brass:#C9A227;
+    --brass-bright:#E4BC3E;
+    --suit-red:#C0392B;
+    --ink:#12211B;
+    --line: rgba(240,234,214,0.14);
+    --font-display: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+    --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 50% -10%, #114a37 0%, var(--felt-dark) 45%, var(--felt-deep) 100%);
+    background-attachment:fixed;
+    color:var(--chalk);
+    font-family:var(--font-body);
+    padding: 28px 18px 60px;
+    position:relative;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 4px);
+    pointer-events:none;
+    z-index:0;
+  }
+  .wrap{ max-width:480px; margin:0 auto; position:relative; z-index:1; }
+
+  header{ text-align:center; margin-bottom:28px; }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px; letter-spacing:.28em; text-transform:uppercase;
+    color:var(--brass-bright); opacity:.85; margin-bottom:10px;
+  }
+  h1{
+    font-family:var(--font-display); font-weight:700;
+    font-size:38px; line-height:1; margin:0;
+    letter-spacing:-0.01em;
+  }
+  h1 span{ color:var(--brass-bright); font-style:italic; font-weight:400; }
+  .subtitle{
+    margin-top:10px; font-size:13.5px; color:rgba(240,234,214,0.6);
+    line-height:1.5;
+  }
+
+  .section-title{
+    font-family:var(--font-mono); font-size:10px; letter-spacing:.24em;
+    text-transform:uppercase; color:rgba(240,234,214,0.5);
+    margin: 30px 0 12px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .section-title::after{
+    content:""; flex:1; height:1px; background:var(--line);
+  }
+  .section-title.first{ margin-top:0; }
+
+  /* --- Cartas (mão e mesa compartilham estilo) --- */
+  .cards-row{ display:flex; gap:12px; flex-wrap:wrap; }
+  .cards-row.hole .card-slot{ flex:1; min-width:120px; }
+  .cards-row.board .card-slot{ flex:1 1 30%; min-width:96px; }
+
+  .card-slot{
+    background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:14px 12px 12px;
+    position:relative;
+  }
+  .card-slot .slot-label{
+    font-family:var(--font-mono);
+    font-size:9.5px; letter-spacing:.16em; text-transform:uppercase;
+    color:rgba(240,234,214,0.45); margin-bottom:8px; display:block;
+  }
+  .card-face{
+    background:var(--chalk);
+    border-radius:10px;
+    aspect-ratio: 3/4;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color:var(--ink);
+    font-family:var(--font-display); font-weight:700;
+    margin-bottom:10px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(0,0,0,0.05);
+  }
+  .card-face.red{ color:var(--suit-red); }
+  .card-face .rank{ font-size:30px; line-height:1; }
+  .card-face .suit{ font-size:22px; margin-top:2px; }
+  .card-face.empty{ color:rgba(18,33,27,0.25); }
+  .card-face.empty .rank{ font-size:13px; font-family:var(--font-body); font-weight:600; }
+
+  select{
+    -webkit-appearance:none; appearance:none;
+    width:100%;
+    background: rgba(0,0,0,0.25);
+    border:1px solid var(--line);
+    color:var(--chalk);
+    font-family:var(--font-mono);
+    font-size:13px; font-weight:700;
+    padding:9px 9px;
+    border-radius:8px;
+    margin-bottom:7px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--brass-bright) 50%), linear-gradient(135deg, var(--brass-bright) 50%, transparent 50%);
+    background-position: calc(100% - 14px) center, calc(100% - 9px) center;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  select:focus{ outline:2px solid var(--brass-bright); outline-offset:1px; }
+  select:last-child{ margin-bottom:0; }
+
+  .btn{
+    width:100%;
+    border:none; border-radius:14px;
+    padding:16px;
+    font-family:var(--font-mono);
+    font-size:14px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    background: linear-gradient(180deg, var(--brass-bright), var(--brass));
+    color:#1b1300;
+    margin-top:20px;
+    cursor:pointer;
+    box-shadow: 0 8px 18px rgba(201,162,39,0.25);
+  }
+  .btn:active{ transform: translateY(1px); }
+  .btn:focus-visible{ outline:2px solid var(--chalk); outline-offset:2px; }
+
+  .btn-secondary{
+    width:100%;
+    border:1px solid var(--line); border-radius:12px;
+    padding:11px;
+    font-family:var(--font-mono);
+    font-size:11.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    background: transparent;
+    color:rgba(240,234,214,0.6);
+    margin-top:10px;
+    cursor:pointer;
+  }
+
+  .error{
+    margin-top:14px; padding:12px 14px; border-radius:10px;
+    background: rgba(192,57,43,0.15); border:1px solid rgba(192,57,43,0.45);
+    color:#F3C9C2; font-size:13.5px; display:none;
+  }
+  .error.show{ display:block; }
+
+  /* --- Resultado Chen --- */
+  #result{ display:none; margin-top:10px; }
+  #result.show{ display:block; animation: fadein .35s ease; }
+  @keyframes fadein{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+
+  .score-block{
+    text-align:center; padding: 22px 0 26px;
+    border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    margin-bottom:22px;
+  }
+  .score-eyebrow{
+    font-family:var(--font-mono); font-size:10px; letter-spacing:.24em;
+    text-transform:uppercase; color:rgba(240,234,214,0.5); margin-bottom:6px;
+  }
+  .score-number{
+    font-family:var(--font-display); font-weight:700; font-size:74px; line-height:1;
+    color:var(--brass-bright);
+    text-shadow: 0 0 30px rgba(228,188,62,0.25);
+  }
+  .classification{
+    display:inline-block; margin-top:12px;
+    font-family:var(--font-mono); font-size:12px; font-weight:700;
+    letter-spacing:.1em; text-transform:uppercase;
+    padding:6px 16px; border-radius:999px;
+    border:1px solid var(--brass);
+  }
+  .classification.excelente{ background:rgba(76,175,80,0.18); border-color:#4CAF50; color:#9BE39F; }
+  .classification.forte{ background:rgba(201,162,39,0.18); border-color:var(--brass-bright); color:var(--brass-bright); }
+  .classification.situacional{ background:rgba(255,152,0,0.15); border-color:#FF9800; color:#FFC474; }
+  .classification.fold{ background:rgba(192,57,43,0.15); border-color:var(--suit-red); color:#F3A9A0; }
+
+  .traits{
+    display:grid; grid-template-columns:1fr 1fr; gap:10px;
+    margin-bottom:22px;
+  }
+  .trait{
+    background: rgba(255,255,255,0.03); border:1px solid var(--line);
+    border-radius:10px; padding:10px 12px;
+  }
+  .trait .k{
+    font-family:var(--font-mono); font-size:9.5px; letter-spacing:.14em;
+    text-transform:uppercase; color:rgba(240,234,214,0.45); display:block; margin-bottom:4px;
+  }
+  .trait .v{ font-size:14.5px; font-weight:600; }
+
+  .steps-title{
+    font-family:var(--font-mono); font-size:10px; letter-spacing:.24em;
+    text-transform:uppercase; color:rgba(240,234,214,0.5); margin-bottom:12px;
+  }
+  .steps{ list-style:none; margin:0 0 8px; padding:0; counter-reset: step; }
+  .steps li{
+    counter-increment: step;
+    display:flex; gap:12px; padding:11px 0;
+    border-bottom:1px solid var(--line);
+    font-size:13.5px; line-height:1.5; color:rgba(240,234,214,0.88);
+  }
+  .steps li:last-child{ border-bottom:none; }
+  .steps li::before{
+    content: counter(step);
+    flex-shrink:0;
+    width:22px; height:22px; border-radius:50%;
+    background: rgba(201,162,39,0.15); border:1px solid var(--brass);
+    color:var(--brass-bright);
+    font-family:var(--font-mono); font-size:11px; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+    margin-top:1px;
+  }
+
+  /* --- Painel da mesa --- */
+  #boardPanel{ display:none; margin-top:26px; }
+  #boardPanel.show{ display:block; animation: fadein .35s ease; }
+  .board-note{
+    font-size:12px; color:rgba(240,234,214,0.5); margin: -4px 0 16px; line-height:1.5;
+  }
+  .board-tags{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+  .board-tag{
+    font-family:var(--font-mono); font-size:11px; font-weight:700;
+    padding:7px 12px; border-radius:999px;
+    border:1px solid var(--line); color:rgba(240,234,214,0.75);
+    background:rgba(255,255,255,0.03);
+  }
+  .board-tag.hit{ border-color:var(--brass); color:var(--brass-bright); background:rgba(201,162,39,0.12); }
+
+  .suit-counts{ display:flex; gap:8px; }
+  .suit-count{
+    flex:1; text-align:center; border:1px solid var(--line); border-radius:10px;
+    padding:10px 4px; background:rgba(255,255,255,0.03);
+  }
+  .suit-count .sym{ font-size:20px; display:block; margin-bottom:4px; }
+  .suit-count .sym.red{ color:var(--suit-red); }
+  .suit-count .sym.black{ color:var(--chalk); }
+  .suit-count .num{ font-family:var(--font-mono); font-weight:700; font-size:15px; }
+
+  .legend{
+    margin-top:34px; text-align:center;
+    font-size:11.5px; color:rgba(240,234,214,0.35);
+    font-family:var(--font-mono); letter-spacing:.04em;
+  }
+  .offline-pill{
+    display:none; position:fixed; top:14px; left:50%; transform:translateX(-50%);
+    background:rgba(192,57,43,0.9); color:#fff; font-family:var(--font-mono);
+    font-size:11px; padding:6px 14px; border-radius:999px; z-index:10;
+    letter-spacing:.06em;
+  }
+  .offline-pill.show{ display:block; }
+</style>
+</head>
+<body>
+<div class="offline-pill" id="offlinePill">Modo offline</div>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Texas Hold'em</div>
+    <h1>Chen <span>Score</span></h1>
+    <p class="subtitle">Escolha as duas cartas da sua mão inicial e, opcionalmente, acompanhe as cartas da mesa.</p>
+  </header>
+
+  <div class="section-title first">Sua mão</div>
+  <div class="cards-row hole">
+    <div class="card-slot">
+      <span class="slot-label">Carta 1</span>
+      <div class="card-face empty" id="face1"><span class="rank">?</span></div>
+      <select id="rank1" aria-label="Valor da carta 1"></select>
+      <select id="suit1" aria-label="Naipe da carta 1"></select>
+    </div>
+    <div class="card-slot">
+      <span class="slot-label">Carta 2</span>
+      <div class="card-face empty" id="face2"><span class="rank">?</span></div>
+      <select id="rank2" aria-label="Valor da carta 2"></select>
+      <select id="suit2" aria-label="Naipe da carta 2"></select>
+    </div>
+  </div>
+
+  <button class="btn" id="calcBtn">Calcular pontuação</button>
+  <div class="error" id="errorBox"></div>
+
+  <div id="result">
+    <div class="score-block">
+      <div class="score-eyebrow">Pontuação Chen</div>
+      <div class="score-number" id="scoreNumber">0</div>
+      <span class="classification" id="classificationTag">—</span>
+    </div>
+
+    <div class="traits">
+      <div class="trait"><span class="k">Carta mais alta</span><span class="v" id="tHighest">—</span></div>
+      <div class="trait"><span class="k">Par</span><span class="v" id="tPair">—</span></div>
+      <div class="trait"><span class="k">Suited</span><span class="v" id="tSuited">—</span></div>
+      <div class="trait"><span class="k">Gaps</span><span class="v" id="tGap">—</span></div>
+    </div>
+
+    <div class="steps-title">Passo a passo</div>
+    <ol class="steps" id="stepsList"></ol>
+  </div>
+
+  <div class="section-title">Mesa (opcional)</div>
+  <p class="board-note">Lembrete: a Fórmula de Chen avalia só as duas cartas iniciais — as cartas da mesa não mudam a pontuação acima. Esta seção é só pra você acompanhar o jogo.</p>
+  <div class="cards-row board">
+    <div class="card-slot">
+      <span class="slot-label">Flop 1</span>
+      <div class="card-face empty" id="bface0"><span class="rank">—</span></div>
+      <select id="brank0" aria-label="Valor da carta do flop 1"></select>
+      <select id="bsuit0" aria-label="Naipe da carta do flop 1"></select>
+    </div>
+    <div class="card-slot">
+      <span class="slot-label">Flop 2</span>
+      <div class="card-face empty" id="bface1"><span class="rank">—</span></div>
+      <select id="brank1" aria-label="Valor da carta do flop 2"></select>
+      <select id="bsuit1" aria-label="Naipe da carta do flop 2"></select>
+    </div>
+    <div class="card-slot">
+      <span class="slot-label">Flop 3</span>
+      <div class="card-face empty" id="bface2"><span class="rank">—</span></div>
+      <select id="brank2" aria-label="Valor da carta do flop 3"></select>
+      <select id="bsuit2" aria-label="Naipe da carta do flop 3"></select>
+    </div>
+    <div class="card-slot">
+      <span class="slot-label">Turn</span>
+      <div class="card-face empty" id="bface3"><span class="rank">—</span></div>
+      <select id="brank3" aria-label="Valor da carta do turn"></select>
+      <select id="bsuit3" aria-label="Naipe da carta do turn"></select>
+    </div>
+    <div class="card-slot">
+      <span class="slot-label">River</span>
+      <div class="card-face empty" id="bface4"><span class="rank">—</span></div>
+      <select id="brank4" aria-label="Valor da carta do river"></select>
+      <select id="bsuit4" aria-label="Naipe da carta do river"></select>
+    </div>
+  </div>
+  <button class="btn-secondary" id="clearBoardBtn">Limpar mesa</button>
+
+  <div id="boardPanel">
+    <div class="board-tags" id="boardTags"></div>
+    <div class="suit-counts" id="suitCounts"></div>
+  </div>
+
+  <div class="legend">10+ Excelente · 8–9.5 Forte · 7–7.5 Situacional · &lt;7 Fold</div>
+</div>
+
+<script>
+/* ==================================================================
+   FÓRMULA DE CHEN — lógica de cálculo
+   ================================================================== */
+
+const RANK_ORDER = "23456789TJQKA";
+const RANK_VALUES = { A:10, K:8, Q:7, J:6, T:5, 9:4.5, 8:4, 7:3.5, 6:3, 5:2.5, 4:2, 3:1.5, 2:1 };
+const RANK_LABELS = { T:"10", J:"J", Q:"Q", K:"K", A:"A" };
+const SUITS = [
+  {v:"♠", label:"♠ Espadas", red:false},
+  {v:"♣", label:"♣ Paus",    red:false},
+  {v:"♥", label:"♥ Copas",   red:true},
+  {v:"♦", label:"♦ Ouros",   red:true},
+];
+const GAP_PENALTIES = {0:0, 1:-1, 2:-2, 3:-4};
+const GAP_PENALTY_DEFAULT = -5;
+
+function rankLabel(r){ return RANK_LABELS[r] || r; }
+function isPair(c1, c2){ return c1.rank === c2.rank; }
+function isSuited(c1, c2){ return c1.suit === c2.suit; }
+function getHighest(c1, c2){ return RANK_ORDER.indexOf(c1.rank) >= RANK_ORDER.indexOf(c2.rank) ? c1 : c2; }
+
+function getGap(c1, c2){
+  if (isPair(c1, c2)) return 0;
+  const i1 = RANK_ORDER.indexOf(c1.rank);
+  const i2 = RANK_ORDER.indexOf(c2.rank);
+  const hi = Math.max(i1, i2), lo = Math.min(i1, i2);
+  return hi - lo - 1;
+}
+
+function cardKey(c){ return c.rank + c.suit; }
+
+function validateAllCards(cards){
+  const seen = new Map();
+  for (const c of cards){
+    const key = cardKey(c);
+    if (seen.has(key)){
+      throw new Error(`Carta repetida: ${rankLabel(c.rank)}${c.suit} aparece mais de uma vez na mão/mesa.`);
+    }
+    seen.set(key, true);
+  }
+}
+
+function calculateChenScore(c1, c2){
+  const steps = [];
+  const pair = isPair(c1, c2);
+  const suited = isSuited(c1, c2);
+  const highest = getHighest(c1, c2);
+  const gap = getGap(c1, c2);
+
+  let score = RANK_VALUES[highest.rank];
+  steps.push(`Carta mais alta: ${rankLabel(highest.rank)}${highest.suit} → pontuação base = ${score}`);
+
+  if (pair){
+    score *= 2;
+    steps.push(`Par identificado (${rankLabel(c1.rank)}${rankLabel(c2.rank)}) → pontuação dobrada = ${score}`);
+    if (score < 5){
+      steps.push(`Pontuação mínima para pares é 5 → ajustando de ${score} para 5`);
+      score = 5;
+    }
+  } else {
+    steps.push("Não é par → pontuação não é dobrada");
+    if (suited){
+      score += 2;
+      steps.push(`Cartas do mesmo naipe (suited) → +2 = ${score}`);
+    } else {
+      steps.push("Cartas de naipes diferentes (offsuit) → +0");
+    }
+    const penalty = (gap in GAP_PENALTIES) ? GAP_PENALTIES[gap] : GAP_PENALTY_DEFAULT;
+    score += penalty;
+    steps.push(`Gaps entre as cartas = ${gap} → penalidade = ${penalty} → pontuação = ${score}`);
+
+    const highestBelowQueen = RANK_ORDER.indexOf(highest.rank) < RANK_ORDER.indexOf("Q");
+    const qualifiesForBonus = (gap === 0 || gap === 1) && highestBelowQueen;
+    if (qualifiesForBonus){
+      score += 1;
+      steps.push(`Conectadas ou 1 gap, com carta mais alta (${rankLabel(highest.rank)}) menor que Q → bônus +1 = ${score}`);
+    } else {
+      steps.push("Não atende ao bônus de conectividade (gap ≤ 1 e carta mais alta < Q) → +0");
+    }
+  }
+
+  return {
+    c1, c2, highest, pair, suited, gap,
+    connected: !pair && gap === 0,
+    score: Math.round(score * 10) / 10,
+    steps
+  };
+}
+
+function classifyHand(score){
+  if (score >= 10) return { label:"Excelente", cls:"excelente" };
+  if (score >= 8)  return { label:"Forte", cls:"forte" };
+  if (score >= 7)  return { label:"Situacional", cls:"situacional" };
+  return { label:"Geralmente fold", cls:"fold" };
+}
+
+/* ==================================================================
+   ANÁLISE INFORMATIVA DA MESA (não altera a pontuação de Chen)
+   ================================================================== */
+
+function analyzeBoard(holeCards, boardCards){
+  const allCards = [...holeCards, ...boardCards];
+
+  // contagem de valores (pares/trincas/quadras formados)
+  const rankCounts = {};
+  allCards.forEach(c => { rankCounts[c.rank] = (rankCounts[c.rank] || 0) + 1; });
+
+  // contagem de naipes (potencial de flush)
+  const suitCounts = {};
+  SUITS.forEach(s => suitCounts[s.v] = 0);
+  allCards.forEach(c => { suitCounts[c.suit]++; });
+
+  const tags = [];
+
+  // par/trinca/quadra formados considerando mão + mesa
+  const groups = Object.entries(rankCounts).filter(([_, n]) => n >= 2);
+  if (groups.length > 0){
+    groups.sort((a, b) => b[1] - a[1]);
+    groups.forEach(([rank, n]) => {
+      const names = { 2:"Par", 3:"Trinca", 4:"Quadra" };
+      tags.push({ text: `${names[n] || n + "x"} de ${rankLabel(rank)}`, hit:true });
+    });
+  } else {
+    tags.push({ text:"Nenhum par formado", hit:false });
+  }
+
+  // você emparelhou uma das suas cartas com a mesa?
+  const boardRanks = new Set(boardCards.map(c => c.rank));
+  const hitRanks = holeCards.filter(c => boardRanks.has(c.rank)).map(c => rankLabel(c.rank));
+  if (boardCards.length > 0){
+    if (hitRanks.length > 0){
+      tags.push({ text:`Sua carta bateu com a mesa (${hitRanks.join(", ")})`, hit:true });
+    } else {
+      tags.push({ text:"Suas cartas não bateram com a mesa", hit:false });
+    }
+  }
+
+  // potencial de flush (maior contagem de naipe)
+  const maxSuitEntry = Object.entries(suitCounts).reduce((a, b) => b[1] > a[1] ? b : a);
+  if (maxSuitEntry[1] >= 4){
+    tags.push({ text:`Flush possível (${maxSuitEntry[1]}× ${maxSuitEntry[0]})`, hit:true });
+  } else if (maxSuitEntry[1] === 3 && boardCards.length >= 3){
+    tags.push({ text:`Draw de flush (3× ${maxSuitEntry[0]})`, hit:false });
+  }
+
+  return { tags, suitCounts };
+}
+
+/* ==================================================================
+   INTERFACE
+   ================================================================== */
+
+const ranksDesc = "AKQJT98765432".split("");
+
+function buildSelectors(rankId, suitId, allowEmpty){
+  const rankSel = document.getElementById(rankId);
+  const suitSel = document.getElementById(suitId);
+  if (allowEmpty){
+    const blank = document.createElement("option");
+    blank.value = ""; blank.textContent = "— vazio —";
+    rankSel.appendChild(blank);
+  }
+  ranksDesc.forEach(r => {
+    const opt = document.createElement("option");
+    opt.value = r; opt.textContent = rankLabel(r);
+    rankSel.appendChild(opt);
+  });
+  SUITS.forEach(s => {
+    const opt = document.createElement("option");
+    opt.value = s.v; opt.textContent = s.label;
+    suitSel.appendChild(opt);
+  });
+}
+
+// mão
+buildSelectors("rank1", "suit1", false);
+buildSelectors("rank2", "suit2", false);
+document.getElementById("rank1").value = "A";
+document.getElementById("suit1").value = "♠";
+document.getElementById("rank2").value = "K";
+document.getElementById("suit2").value = "♠";
+
+// mesa (5 slots, valor pode ficar vazio)
+for (let i = 0; i < 5; i++){
+  buildSelectors(`brank${i}`, `bsuit${i}`, true);
+  document.getElementById(`brank${i}`).value = "";
+}
+
+function updateFace(faceId, rank, suit, emptyDash){
+  const face = document.getElementById(faceId);
+  if (rank === ""){
+    face.classList.add("empty");
+    face.classList.remove("red");
+    face.innerHTML = `<span class="rank">${emptyDash || "?"}</span>`;
+    return;
+  }
+  const suitInfo = SUITS.find(s => s.v === suit);
+  face.classList.remove("empty");
+  face.classList.toggle("red", !!(suitInfo && suitInfo.red));
+  face.innerHTML = `<span class="rank">${rankLabel(rank)}</span><span class="suit">${suit}</span>`;
+}
+
+function readCard(rankId, suitId, faceId, emptyDash){
+  const rank = document.getElementById(rankId).value;
+  const suit = document.getElementById(suitId).value;
+  updateFace(faceId, rank, suit, emptyDash);
+  return rank === "" ? null : { rank, suit };
+}
+
+["rank1","suit1"].forEach(id => document.getElementById(id).addEventListener("change", () => readCard("rank1","suit1","face1")));
+["rank2","suit2"].forEach(id => document.getElementById(id).addEventListener("change", () => readCard("rank2","suit2","face2")));
+for (let i = 0; i < 5; i++){
+  document.getElementById(`brank${i}`).addEventListener("change", refreshBoard);
+  document.getElementById(`bsuit${i}`).addEventListener("change", refreshBoard);
+}
+
+readCard("rank1","suit1","face1");
+readCard("rank2","suit2","face2");
+
+function readBoard(){
+  const cards = [];
+  for (let i = 0; i < 5; i++){
+    const c = readCard(`brank${i}`, `bsuit${i}`, `bface${i}`, "—");
+    if (c) cards.push(c);
+  }
+  return cards;
+}
+
+function showError(msg){
+  const box = document.getElementById("errorBox");
+  box.textContent = msg;
+  box.classList.add("show");
+  document.getElementById("result").classList.remove("show");
+}
+function hideError(){ document.getElementById("errorBox").classList.remove("show"); }
+
+function renderChenResult(result){
+  document.getElementById("scoreNumber").textContent = result.score;
+  const info = classifyHand(result.score);
+  const tag = document.getElementById("classificationTag");
+  tag.textContent = info.label;
+  tag.className = "classification " + info.cls;
+
+  document.getElementById("tHighest").textContent = rankLabel(result.highest.rank) + result.highest.suit;
+  document.getElementById("tPair").textContent = result.pair ? "Sim" : "Não";
+  document.getElementById("tSuited").textContent = result.suited ? "Sim" : "Não";
+  document.getElementById("tGap").textContent = result.gap + (result.connected ? " (conectadas)" : "");
+
+  const list = document.getElementById("stepsList");
+  list.innerHTML = "";
+  result.steps.forEach(s => {
+    const li = document.createElement("li");
+    li.textContent = s;
+    list.appendChild(li);
+  });
+  document.getElementById("result").classList.add("show");
+}
+
+function renderBoardPanel(analysis){
+  const tagsBox = document.getElementById("boardTags");
+  tagsBox.innerHTML = "";
+  analysis.tags.forEach(t => {
+    const span = document.createElement("span");
+    span.className = "board-tag" + (t.hit ? " hit" : "");
+    span.textContent = t.text;
+    tagsBox.appendChild(span);
+  });
+
+  const suitBox = document.getElementById("suitCounts");
+  suitBox.innerHTML = "";
+  SUITS.forEach(s => {
+    const div = document.createElement("div");
+    div.className = "suit-count";
+    div.innerHTML = `<span class="sym ${s.red ? "red" : "black"}">${s.v}</span><span class="num">${analysis.suitCounts[s.v]}</span>`;
+    suitBox.appendChild(div);
+  });
+
+  document.getElementById("boardPanel").classList.add("show");
+}
+
+function refreshBoard(){
+  hideError();
+  const c1 = readCard("rank1","suit1","face1");
+  const c2 = readCard("rank2","suit2","face2");
+  const board = readBoard();
+  if (!c1 || !c2) return;
+  try {
+    validateAllCards([c1, c2, ...board]);
+    if (board.length > 0){
+      renderBoardPanel(analyzeBoard([c1, c2], board));
+    } else {
+      document.getElementById("boardPanel").classList.remove("show");
+    }
+  } catch (e){
+    showError(e.message);
+  }
+}
+
+document.getElementById("calcBtn").addEventListener("click", () => {
+  hideError();
+  const c1 = readCard("rank1","suit1","face1");
+  const c2 = readCard("rank2","suit2","face2");
+  const board = readBoard();
+  try {
+    validateAllCards([c1, c2, ...board]);
+    const result = calculateChenScore(c1, c2);
+    renderChenResult(result);
+    if (board.length > 0) renderBoardPanel(analyzeBoard([c1, c2], board));
+    document.getElementById("result").scrollIntoView({ behavior:"smooth", block:"start" });
+  } catch (e){
+    showError(e.message);
+  }
+});
+
+document.getElementById("clearBoardBtn").addEventListener("click", () => {
+  for (let i = 0; i < 5; i++){
+    document.getElementById(`brank${i}`).value = "";
+    document.getElementById(`bsuit${i}`).value = "♠";
+  }
+  refreshBoard();
+});
+
+/* ==================================================================
+   PWA — registro do service worker + indicador de offline
+   ================================================================== */
+
+if ("serviceWorker" in navigator){
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(err => {
+      console.warn("Falha ao registrar service worker:", err);
+    });
+  });
+}
+
+function updateOfflinePill(){
+  document.getElementById("offlinePill").classList.toggle("show", !navigator.onLine);
+}
+window.addEventListener("online", updateOfflinePill);
+window.addEventListener("offline", updateOfflinePill);
+updateOfflinePill();
+</script>
+</body>
+</html>
